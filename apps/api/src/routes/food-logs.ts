@@ -1,8 +1,8 @@
 import { FastifyInstance } from 'fastify';
-import { prisma } from '../config/database.js';
-import { authMiddleware, getAuthUser } from '../middleware/auth.js';
-import { calculateAndDistributeReward } from '../services/reward.service.js';
-import { success } from '../utils/response.js';
+import { prisma } from '../config/database';
+import { authMiddleware, getAuthUser } from '../middleware/auth';
+import { calculateAndDistributeReward } from '../services/reward.service';
+import { success } from '../utils/response';
 
 export async function foodLogRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authMiddleware);

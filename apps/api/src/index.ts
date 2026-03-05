@@ -1,20 +1,17 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
-import { PrismaClient } from '@prisma/client';
-import { authRoutes } from './routes/auth.js';
-import { userRoutes } from './routes/users.js';
-import { foodLogRoutes } from './routes/food-logs.js';
-import { nutritionRoutes } from './routes/nutrition.js';
-import { exerciseRoutes } from './routes/exercise.js';
-import { walletRoutes } from './routes/wallet.js';
-import { rewardRoutes } from './routes/rewards.js';
-import { stakingRoutes } from './routes/staking.js';
-import { referralRoutes } from './routes/referrals.js';
-import { challengeRoutes } from './routes/challenges.js';
-import { weightRoutes } from './routes/weight.js';
-import { foodSearchRoutes } from './routes/foods.js';
-
-export const prisma = new PrismaClient();
+import { authRoutes } from './routes/auth';
+import { userRoutes } from './routes/users';
+import { foodLogRoutes } from './routes/food-logs';
+import { nutritionRoutes } from './routes/nutrition';
+import { exerciseRoutes } from './routes/exercise';
+import { walletRoutes } from './routes/wallet';
+import { rewardRoutes } from './routes/rewards';
+import { stakingRoutes } from './routes/staking';
+import { referralRoutes } from './routes/referrals';
+import { challengeRoutes } from './routes/challenges';
+import { weightRoutes } from './routes/weight';
+import { foodSearchRoutes } from './routes/foods';
 
 const server = Fastify({ logger: true });
 

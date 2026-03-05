@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
-import { prisma } from '../config/database.js';
-import { authMiddleware, getAuthUser } from '../middleware/auth.js';
-import { success } from '../utils/response.js';
+import { prisma } from '../config/database';
+import { authMiddleware, getAuthUser } from '../middleware/auth';
+import { success } from '../utils/response';
 
 const FOOD_DATABASE = [
   { name: 'Chicken Breast', calories: 165, proteinG: 31, carbsG: 0, fatG: 3.6, servingSize: '100g' },

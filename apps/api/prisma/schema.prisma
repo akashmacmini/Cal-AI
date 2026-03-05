@@ -194,6 +194,7 @@ model Challenge {
 model ChallengeParticipation {
   id          String    @id @default(cuid())
   userId      String
+  user        User      @relation(fields: [userId], references: [id])
   challengeId String
   challenge   Challenge @relation(fields: [challengeId], references: [id])
   completed   Boolean   @default(false)

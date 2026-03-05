@@ -1,8 +1,8 @@
 import { FastifyInstance } from 'fastify';
-import { prisma } from '../config/database.js';
-import { authMiddleware, getAuthUser } from '../middleware/auth.js';
-import { StarkZapService, VALIDATORS } from '../services/starkzap.service.js';
-import { success } from '../utils/response.js';
+import { prisma } from '../config/database';
+import { authMiddleware, getAuthUser } from '../middleware/auth';
+import { StarkZapService, VALIDATORS } from '../services/starkzap.service';
+import { success } from '../utils/response';
 
 const MOCK_MODE = process.env.STARKZAP_MOCK === 'true';
 

@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
-import { prisma } from '../config/database.js';
-import { authMiddleware, getAuthUser } from '../middleware/auth.js';
-import { success } from '../utils/response.js';
+import { prisma } from '../config/database';
+import { authMiddleware, getAuthUser } from '../middleware/auth';
+import { success } from '../utils/response';
 
 export async function weightRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authMiddleware);

@@ -1,10 +1,10 @@
 import { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
-import { prisma } from '../config/database.js';
-import { StarkZapService } from '../services/starkzap.service.js';
+import { prisma } from '../config/database';
+import { StarkZapService } from '../services/starkzap.service';
 import { generateReferralCode } from '@calai/utils';
-import { success } from '../utils/response.js';
-import { authMiddleware, getAuthUser } from '../middleware/auth.js';
+import { success } from '../utils/response';
+import { authMiddleware, getAuthUser } from '../middleware/auth';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'dev-refresh-secret-change-me';

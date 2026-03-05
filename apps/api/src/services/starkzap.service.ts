@@ -1,30 +1,56 @@
 // StarkZap SDK integration - supports both mock mode and real SDK mode
 // Set STARKZAP_MOCK=true in env for development without the SDK
+// When STARKZAP_MOCK=true, all operations return mock data without importing starkzap
 
-import {
-  StarkSDK,
-  OnboardStrategy,
-  Amount,
-  fromAddress,
-  sepoliaTokens,
-  sepoliaValidators,
-} from 'starkzap';
-
-const MOCK_MODE = process.env.STARKZAP_MOCK === 'true';
-const NETWORK = (process.env.STARKZAP_NETWORK as 'sepolia' | 'mainnet') || 'sepolia';
-const PAYMASTER_PROXY_URL = process.env.PAYMASTER_PROXY_URL || '';
+const MOCK_MODE = process.env.STARKZAP_MOCK !== 'false';
 const SERVER_URL = process.env.SERVER_URL || 'http://localhost:3001';
 const BASE_APY = 4.5;
 
-export const VALIDATORS = [
-  sepoliaValidators.KEPLR,
-  sepoliaValidators.NETHERMIND,
-  sepoliaValidators.CHORUS_ONE,
+// Mock validator data matching the real starkzap SDK shape
+const MOCK_VALIDATORS = [
+  { name: 'Keplr', stakerAddress: '0xkeplr_staker', logoUrl: '' },
+  { name: 'Nethermind', stakerAddress: '0xnethermind_staker', logoUrl: '' },
+  { name: 'Chorus One', stakerAddress: '0xchorus_staker', logoUrl: '' },
 ];
+
+// Lazy-loaded SDK references (only populated in real mode)
+let _sdk: any = null;
+let _starkzapModule: any = null;
+
+async function loadSDK() {
+  if (_starkzapModule) return _starkzapModule;
+  _starkzapModule = await import('starkzap');
+  return _starkzapModule;
+}
+
+async function getSDKInstance() {
+  if (_sdk) return _sdk;
+  const { StarkSDK } = await loadSDK();
+  const NETWORK = (process.env.STARKZAP_NETWORK as 'sepolia' | 'mainnet') || 'sepolia';
+  const PAYMASTER_PROXY_URL = process.env.PAYMASTER_PROXY_URL || '';
+  _sdk = new StarkSDK({
+    network: NETWORK,
+    paymaster: { nodeUrl: PAYMASTER_PROXY_URL },
+  });
+  return _sdk;
+}
+
+export async function getValidators() {
+  if (MOCK_MODE) return MOCK_VALIDATORS;
+  const mod = await loadSDK();
+  const validators = [
+    mod.sepoliaValidators.KEPLR,
+    mod.sepoliaValidators.NETHERMIND,
+    mod.sepoliaValidators.CHORUS_ONE,
+  ];
+  return validators;
+}
+
+// Re-export for routes that need validator list synchronously in mock mode
+export const VALIDATORS = MOCK_VALIDATORS;
 
 export class StarkZapService {
   private static instance: StarkZapService;
-  private sdk: StarkSDK | null = null;
 
   static getInstance(): StarkZapService {
     if (!StarkZapService.instance) {
@@ -33,21 +59,29 @@ export class StarkZapService {
     return StarkZapService.instance;
   }
 
-  private getSDK(): StarkSDK {
-    if (!this.sdk) {
-      this.sdk = new StarkSDK({
-        network: NETWORK,
-        paymaster: { nodeUrl: PAYMASTER_PROXY_URL },
-      });
-    }
-    return this.sdk;
+  private async resolveWallet(params: {
+    walletId: string;
+    publicKey: string;
+    accessToken: string;
+  }) {
+    const sdk = await getSDKInstance();
+    const { OnboardStrategy } = await loadSDK();
+    const { wallet } = await sdk.onboard({
+      strategy: OnboardStrategy.Privy,
+      privy: {
+        resolve: async () => ({
+          walletId: params.walletId,
+          publicKey: params.publicKey,
+          serverUrl: `${SERVER_URL}/api/wallet/sign`,
+          headers: { Authorization: `Bearer ${params.accessToken}` },
+        }),
+      },
+      deploy: 'never',
+      feeMode: 'sponsored',
+    });
+    return wallet;
   }
 
-  /**
-   * Onboard a wallet via Privy strategy.
-   * Returns the wallet address and the wallet instance for further operations.
-   * Caller must provide walletId, publicKey, and accessToken from Privy.
-   */
   async createWallet(privyContext: {
     privyId: string;
     walletId?: string;
@@ -59,7 +93,8 @@ export class StarkZapService {
       return { address: `0x${hash.slice(0, 64)}` };
     }
 
-    const sdk = this.getSDK();
+    const sdk = await getSDKInstance();
+    const { OnboardStrategy } = await loadSDK();
     const { walletId, publicKey, accessToken } = privyContext;
 
     if (!walletId || !publicKey || !accessToken) {
@@ -95,32 +130,6 @@ export class StarkZapService {
     return { address, walletId, publicKey };
   }
 
-  /**
-   * Resolve a wallet instance for an existing user.
-   * Requires stored walletId, publicKey, and a valid accessToken.
-   */
-  private async resolveWallet(params: {
-    walletId: string;
-    publicKey: string;
-    accessToken: string;
-  }) {
-    const sdk = this.getSDK();
-    const { wallet } = await sdk.onboard({
-      strategy: OnboardStrategy.Privy,
-      privy: {
-        resolve: async () => ({
-          walletId: params.walletId,
-          publicKey: params.publicKey,
-          serverUrl: `${SERVER_URL}/api/wallet/sign`,
-          headers: { Authorization: `Bearer ${params.accessToken}` },
-        }),
-      },
-      deploy: 'never',
-      feeMode: 'sponsored',
-    });
-    return wallet;
-  }
-
   async getBalance(walletAddress: string, walletParams?: {
     walletId: string;
     publicKey: string;
@@ -130,14 +139,13 @@ export class StarkZapService {
       return { strk: 0, usd: 0 };
     }
 
-    if (!walletParams) {
-      throw new Error('walletParams required in real SDK mode');
-    }
+    if (!walletParams) throw new Error('walletParams required in real SDK mode');
 
+    const mod = await loadSDK();
     const wallet = await this.resolveWallet(walletParams);
-    const bal = await wallet.balanceOf(sepoliaTokens.STRK);
+    const bal = await wallet.balanceOf(mod.sepoliaTokens.STRK);
     const strk = parseFloat(bal.toFormatted().replace(/[^0-9.]/g, '')) || 0;
-    return { strk, usd: 0 }; // USD conversion handled by caller
+    return { strk, usd: 0 };
   }
 
   async distributeReward(
@@ -146,18 +154,16 @@ export class StarkZapService {
     senderWalletParams?: { walletId: string; publicKey: string; accessToken: string },
   ): Promise<string> {
     if (MOCK_MODE) {
-      const mockHash = `0x${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
-      return mockHash;
+      return `0x${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
     }
 
-    if (!senderWalletParams) {
-      throw new Error('senderWalletParams required in real SDK mode');
-    }
+    if (!senderWalletParams) throw new Error('senderWalletParams required in real SDK mode');
 
+    const mod = await loadSDK();
     const wallet = await this.resolveWallet(senderWalletParams);
     const tx = await wallet.transfer(
-      sepoliaTokens.STRK,
-      [{ to: fromAddress(toAddress), amount: Amount.parse(amount.toString(), sepoliaTokens.STRK) }],
+      mod.sepoliaTokens.STRK,
+      [{ to: mod.fromAddress(toAddress), amount: mod.Amount.parse(amount.toString(), mod.sepoliaTokens.STRK) }],
       { feeMode: 'sponsored' },
     );
     await tx.wait();
@@ -172,17 +178,16 @@ export class StarkZapService {
       return `0x${Date.now().toString(16)}batch`;
     }
 
-    if (!senderWalletParams) {
-      throw new Error('senderWalletParams required in real SDK mode');
-    }
+    if (!senderWalletParams) throw new Error('senderWalletParams required in real SDK mode');
 
+    const mod = await loadSDK();
     const wallet = await this.resolveWallet(senderWalletParams);
     const recipients = transfers.map((t) => ({
-      to: fromAddress(t.to),
-      amount: Amount.parse(t.amount.toString(), sepoliaTokens.STRK),
+      to: mod.fromAddress(t.to),
+      amount: mod.Amount.parse(t.amount.toString(), mod.sepoliaTokens.STRK),
     }));
 
-    const tx = await wallet.transfer(sepoliaTokens.STRK, recipients, { feeMode: 'sponsored' });
+    const tx = await wallet.transfer(mod.sepoliaTokens.STRK, recipients, { feeMode: 'sponsored' });
     await tx.wait();
     return tx.hash;
   }
@@ -196,14 +201,13 @@ export class StarkZapService {
       return `0x${Date.now().toString(16)}stake`;
     }
 
-    if (!walletParams) {
-      throw new Error('walletParams required in real SDK mode');
-    }
+    if (!walletParams) throw new Error('walletParams required in real SDK mode');
 
+    const mod = await loadSDK();
     const wallet = await this.resolveWallet(walletParams);
     const tx = await wallet.stake(
       poolAddress,
-      Amount.parse(amount.toString(), sepoliaTokens.STRK),
+      mod.Amount.parse(amount.toString(), mod.sepoliaTokens.STRK),
       { feeMode: 'sponsored' },
     );
     await tx.wait();
@@ -218,9 +222,7 @@ export class StarkZapService {
       return { staked: 0, rewards: 0, apy: 5.2 };
     }
 
-    if (!walletParams) {
-      throw new Error('walletParams required in real SDK mode');
-    }
+    if (!walletParams) throw new Error('walletParams required in real SDK mode');
 
     const wallet = await this.resolveWallet(walletParams);
 
@@ -229,10 +231,8 @@ export class StarkZapService {
       if (position) {
         const staked = parseFloat(position.staked.toFormatted().replace(/[^0-9.]/g, '')) || 0;
         const rewards = parseFloat(position.rewards.toFormatted().replace(/[^0-9.]/g, '')) || 0;
-
         const commission = await wallet.getPoolCommission(poolAddress);
         const effectiveAPY = BASE_APY * (1 - commission / 100);
-
         return { staked, rewards, apy: effectiveAPY };
       }
     } catch {
@@ -250,9 +250,7 @@ export class StarkZapService {
       return `0x${Date.now().toString(16)}claim`;
     }
 
-    if (!walletParams) {
-      throw new Error('walletParams required in real SDK mode');
-    }
+    if (!walletParams) throw new Error('walletParams required in real SDK mode');
 
     const wallet = await this.resolveWallet(walletParams);
     const tx = await wallet.claimPoolRewards(poolAddress, { feeMode: 'sponsored' });
@@ -269,23 +267,19 @@ export class StarkZapService {
       return `0x${Date.now().toString(16)}send`;
     }
 
-    if (!walletParams) {
-      throw new Error('walletParams required in real SDK mode');
-    }
+    if (!walletParams) throw new Error('walletParams required in real SDK mode');
 
+    const mod = await loadSDK();
     const wallet = await this.resolveWallet(walletParams);
     const tx = await wallet.transfer(
-      sepoliaTokens.STRK,
-      [{ to: fromAddress(toAddress), amount: Amount.parse(amount.toString(), sepoliaTokens.STRK) }],
+      mod.sepoliaTokens.STRK,
+      [{ to: mod.fromAddress(toAddress), amount: mod.Amount.parse(amount.toString(), mod.sepoliaTokens.STRK) }],
       { feeMode: 'sponsored' },
     );
     await tx.wait();
     return tx.hash;
   }
 
-  /**
-   * Get pool info for a validator (staker address -> pool address).
-   */
   async getPoolForValidator(
     stakerAddress: string,
     walletParams?: { walletId: string; publicKey: string; accessToken: string },
@@ -294,12 +288,11 @@ export class StarkZapService {
       return { poolAddress: `0xmockpool_${stakerAddress.slice(0, 8)}` };
     }
 
-    if (!walletParams) {
-      throw new Error('walletParams required in real SDK mode');
-    }
+    if (!walletParams) throw new Error('walletParams required in real SDK mode');
 
+    const mod = await loadSDK();
     const wallet = await this.resolveWallet(walletParams);
-    const staking = await wallet.stakingInStaker(stakerAddress, sepoliaTokens.STRK);
+    const staking = await wallet.stakingInStaker(stakerAddress, mod.sepoliaTokens.STRK);
     return { poolAddress: staking.poolAddress };
   }
 }

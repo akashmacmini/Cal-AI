@@ -1,4 +1,4 @@
-import { prisma } from '../config/database.js';
+import { prisma } from '../config/database';
 
 export async function resetBrokenStreaks() {
   const yesterday = new Date();

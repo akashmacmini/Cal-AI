@@ -1,8 +1,8 @@
 import { FastifyInstance } from 'fastify';
-import { prisma } from '../config/database.js';
-import { authMiddleware, getAuthUser } from '../middleware/auth.js';
+import { prisma } from '../config/database';
+import { authMiddleware, getAuthUser } from '../middleware/auth';
 import { calculateBMR, calculateTDEE, calculateGoalCalories, calculateMacroSplit } from '@calai/utils';
-import { success } from '../utils/response.js';
+import { success } from '../utils/response';
 
 export async function userRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authMiddleware);

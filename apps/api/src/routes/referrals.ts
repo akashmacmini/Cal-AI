@@ -1,8 +1,8 @@
 import { FastifyInstance } from 'fastify';
-import { prisma } from '../config/database.js';
-import { authMiddleware, getAuthUser } from '../middleware/auth.js';
+import { prisma } from '../config/database';
+import { authMiddleware, getAuthUser } from '../middleware/auth';
 import { REWARD_AMOUNTS } from '@calai/constants';
-import { success } from '../utils/response.js';
+import { success } from '../utils/response';
 
 export async function referralRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authMiddleware);

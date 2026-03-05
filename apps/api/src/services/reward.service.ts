@@ -1,4 +1,4 @@
-import { prisma } from '../config/database.js';
+import { prisma } from '../config/database';
 import { REWARD_AMOUNTS, DAILY_REWARD_CAP } from '@calai/constants';
 import { getStreakMultiplier } from '@calai/utils';
 
