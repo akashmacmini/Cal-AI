@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SubscriptionTier {
+  FREE
+  PREMIUM
+}
+
+enum MealType {
+  breakfast
+  lunch
+  dinner
+  snack
+}
+
+enum InputMethod {
+  photo
+  manual
+  voice
+  barcode
+  search
+}
+
+enum RewardType {
+  MEAL_LOG
+  CONFIRMED_ESTIMATE
+  DAILY_COMPLETION
+  STREAK_BONUS
+  REFERRAL_BONUS
+  CHALLENGE_REWARD
+}
+
+enum RewardStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+model User {
+  id                 String           @id @default(cuid())
+  privyId            String           @unique
+  walletAddress      String?          @unique
+  walletId           String?
+  publicKey          String?
+  email              String?
+  displayName        String?
+  avatarUrl          String?
+  gender             String?
+  age                Int?
+  heightCm           Float?
+  weightKg           Float?
+  goalWeightKg       Float?
+  goal               String?
+  goalSpeed          String?
+  workoutFrequency   String?
+  barriers           String[]         @default([])
+  discoverySource    String?
+  onboardingComplete Boolean          @default(false)
+  subscriptionTier   SubscriptionTier @default(FREE)
+  referralCode       String           @unique
+  referredById       String?
+  referredBy         User?            @relation("Referral", fields: [referredById], references: [id])
+  referrals          User[]           @relation("Referral")
+
+  dailyCalories      Int              @default(2000)
+  proteinG           Int              @default(150)
+  carbsG             Int              @default(200)
+  fatG               Int              @default(67)
+  waterMl            Int              @default(2500)
+
+  foodLogs           FoodLog[]
+  exerciseLogs       ExerciseLog[]
+  weightEntries      WeightEntry[]
+  streak             Streak?
+  rewardTransactions RewardTransaction[]
+  stakingPositions   StakingPosition[]
+  challengeParticipations ChallengeParticipation[]
+  customFoods        CustomFood[]
+
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+}
+
+model FoodLog {
+  id               String      @id @default(cuid())
+  userId           String
+  user             User        @relation(fields: [userId], references: [id])
+  mealType         MealType
+  inputMethod      InputMethod
+  foodName         String
+  imageUrl         String?
+  aiCalories       Int?
+  confirmedCalories Int
+  proteinG         Float       @default(0)
+  carbsG           Float       @default(0)
+  fatG             Float       @default(0)
+  fiberG           Float?
+  sugarG           Float?
+  userConfirmed    Boolean     @default(false)
+  servingSize      String?
+  servingCount     Float       @default(1)
+
+  rewardTransactions RewardTransaction[]
+
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model ExerciseLog {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  exerciseType    String
+  name            String
+  durationMin     Int
+  caloriesBurned  Int
+  createdAt       DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model WeightEntry {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  weightKg   Float
+  recordedAt DateTime @default(now())
+
+  @@index([userId, recordedAt])
+}
+
+model Streak {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id])
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  lastLogDate   DateTime?
+  multiplier    Float     @default(1.0)
+  updatedAt     DateTime  @updatedAt
+}
+
+model RewardTransaction {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id])
+  type       RewardType
+  amount     Float
+  multiplier Float        @default(1.0)
+  foodLogId  String?
+  foodLog    FoodLog?     @relation(fields: [foodLogId], references: [id])
+  txHash     String?
+  status     RewardStatus @default(PENDING)
+  createdAt  DateTime     @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model StakingPosition {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  poolAddress  String
+  poolName     String   @default("")
+  stakedAmount Float
+  txHash       String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Challenge {
+  id              String   @id @default(cuid())
+  brandName       String
+  title           String
+  description     String   @default("")
+  targetFood      String
+  rewardAmount    Float
+  startsAt        DateTime
+  endsAt          DateTime
+  participations  ChallengeParticipation[]
+  createdAt       DateTime @default(now())
+}
+
+model ChallengeParticipation {
+  id          String    @id @default(cuid())
+  userId      String
+  challengeId String
+  challenge   Challenge @relation(fields: [challengeId], references: [id])
+  completed   Boolean   @default(false)
+  rewardPaid  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, challengeId])
+}
+
+model CustomFood {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  name        String
+  calories    Int
+  proteinG    Float    @default(0)
+  carbsG      Float    @default(0)
+  fatG        Float    @default(0)
+  servingSize String   @default("1 serving")
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}

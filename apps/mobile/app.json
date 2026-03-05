@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Cal AI",
+    "slug": "calai-starkzap",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "calai",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Cal AI to access your camera to scan food"
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.calai.starkzap"
+    },
+    "android": {
+      "package": "com.calai.starkzap"
+    }
+  }
+}
