@@ -89,8 +89,9 @@ export class StarkZapService {
     accessToken?: string;
   }): Promise<{ address: string; walletId?: string; publicKey?: string }> {
     if (MOCK_MODE) {
-      const hash = Buffer.from(privyContext.privyId).toString('hex').padEnd(64, '0');
-      return { address: `0x${hash.slice(0, 64)}` };
+      const crypto = await import('crypto');
+      const hash = crypto.createHash('sha256').update(privyContext.privyId + Date.now().toString()).digest('hex');
+      return { address: `0x${hash}` };
     }
 
     const sdk = await getSDKInstance();

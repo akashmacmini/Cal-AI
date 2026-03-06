@@ -22,7 +22,6 @@ export default function TabsLayout() {
         <Tabs.Screen name="wallet" options={{ title: 'Wallet', tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>{'\u25CE'}</Text> }} />
         <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: ({ color }) => <Text style={{ fontSize: 20, color }}>{'\u2699'}</Text> }} />
       </Tabs>
-      {/* Floating Action Button */}
       <Pressable style={styles.fab} onPress={() => router.push('/(modals)/camera')}>
         <Text style={styles.fabText}>+</Text>
       </Pressable>
